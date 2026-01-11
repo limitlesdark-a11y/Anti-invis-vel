@@ -1,0 +1,301 @@
+-- LocalScript atualizado (Interface - StarterGui)
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Aguardar o RemoteEvent
+local remoteEvent = ReplicatedStorage:WaitForChild("AntiInvisibleRemote")
+
+-- Criar a interface
+local player = Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "AntiInvisibleGUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- Frame principal
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 220, 0, 70)
+mainFrame.Position = UDim2.new(0.05, 0, 0.1, 0) -- Posição no canto esquerdo
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+mainFrame.BackgroundTransparency = 0.2
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = false -- Vamos implementar drag manualmente
+mainFrame.Parent = gui
+
+-- UICorner
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = mainFrame
+
+-- Sombra
+local shadow = Instance.new("ImageLabel")
+shadow.Name = "Shadow"
+shadow.Size = UDim2.new(1, 12, 1, 12)
+shadow.Position = UDim2.new(0, -6, 0, -6)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://5554236805"
+shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+shadow.ImageTransparency = 0.7
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(23, 23, 277, 277)
+shadow.Parent = mainFrame
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -40, 0, 25)
+title.Position = UDim2.new(0, 10, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "🔍 Anti-Invisível"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = mainFrame
+
+-- Indicador de status
+local statusIndicator = Instance.new("Frame")
+statusIndicator.Name = "StatusIndicator"
+statusIndicator.Size = UDim2.new(0, 10, 0, 10)
+statusIndicator.Position = UDim2.new(1, -25, 0, 10)
+statusIndicator.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+statusIndicator.BorderSizePixel = 0
+statusIndicator.Parent = mainFrame
+
+local statusCorner = Instance.new("UICorner")
+statusCorner.CornerRadius = UDim.new(1, 0)
+statusCorner.Parent = statusIndicator
+
+-- Texto do status
+local statusText = Instance.new("TextLabel")
+statusText.Name = "StatusText"
+statusText.Size = UDim2.new(1, -50, 0, 15)
+statusText.Position = UDim2.new(0, 10, 0, 30)
+statusText.BackgroundTransparency = 1
+statusText.Text = "Monitorando jogadores..."
+statusText.TextColor3 = Color3.fromRGB(200, 200, 200)
+statusText.TextSize = 12
+statusText.Font = Enum.Font.Gotham
+statusText.TextXAlignment = Enum.TextXAlignment.Left
+statusText.Parent = mainFrame
+
+-- Botão toggle
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "ToggleButton"
+toggleButton.Size = UDim2.new(0.6, 0, 0, 30)
+toggleButton.Position = UDim2.new(0.2, 0, 1, -35)
+toggleButton.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.TextSize = 14
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.Text = "ATIVADO"
+toggleButton.Parent = mainFrame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 6)
+buttonCorner.Parent = toggleButton
+
+-- Contador de players detectados
+local counterLabel = Instance.new("TextLabel")
+counterLabel.Name = "CounterLabel"
+counterLabel.Size = UDim2.new(0, 30, 0, 20)
+counterLabel.Position = UDim2.new(1, -40, 0, 30)
+counterLabel.BackgroundTransparency = 1
+counterLabel.Text = "0"
+counterLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+counterLabel.TextSize = 14
+counterLabel.Font = Enum.Font.GothamBold
+counterLabel.Parent = mainFrame
+
+-- Variáveis de estado
+local antiInvisibleEnabled = true
+local isDragging = false
+local dragStart
+local startPos
+local detectedPlayers = {}
+
+-- Atualizar contador
+local function updateCounter()
+	local count = 0
+	for _ in pairs(detectedPlayers) do
+		count = count + 1
+	end
+	counterLabel.Text = tostring(count)
+	
+	-- Mudar cor do contador baseado na quantidade
+	if count > 0 then
+		counterLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+		statusIndicator.BackgroundColor3 = Color3.fromRGB(255, 200, 0)
+		statusText.Text = "Detectado(s): " .. count
+	else
+		counterLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		statusIndicator.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+		statusText.Text = "Nenhum invisível detectado"
+	end
+end
+
+-- Função para adicionar player detectado
+local function addDetectedPlayer(playerName)
+	if not detectedPlayers[playerName] then
+		detectedPlayers[playerName] = true
+		updateCounter()
+		
+		-- Mostrar notificação
+		local notification = Instance.new("TextLabel")
+		notification.Name = "Notification"
+		notification.Size = UDim2.new(0, 200, 0, 40)
+		notification.Position = UDim2.new(0.5, -100, 0.2, 0)
+		notification.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+		notification.BackgroundTransparency = 0.3
+		notification.Text = "⚠️ " .. playerName .. " detectado invisível!"
+		notification.TextColor3 = Color3.fromRGB(255, 255, 255)
+		notification.TextSize = 14
+		notification.Font = Enum.Font.GothamBold
+		notification.Parent = gui
+		
+		local notifCorner = Instance.new("UICorner")
+		notifCorner.CornerRadius = UDim.new(0, 8)
+		notifCorner.Parent = notification
+		
+		-- Remover notificação após 3 segundos
+		delay(3, function()
+			if notification then
+				notification:Destroy()
+			end
+		end)
+	end
+end
+
+-- Sistema de drag para mobile/desktop
+local function updateDrag(input)
+	if not isDragging then return end
+	
+	local delta = input.Position - dragStart
+	mainFrame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+-- Conectar eventos de input
+mainFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+	   input.UserInputType == Enum.UserInputType.Touch then
+		isDragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		
+		-- Feedback visual
+		mainFrame.BackgroundTransparency = 0.1
+		
+		-- Conectar fim do drag
+		local connection
+		connection = input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				isDragging = false
+				mainFrame.BackgroundTransparency = 0.2
+				connection:Disconnect()
+			end
+		end)
+	end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or 
+	   input.UserInputType == Enum.UserInputType.Touch then
+		updateDrag(input)
+	end
+end)
+
+-- Toggle do anti-invisível
+toggleButton.MouseButton1Click:Connect(function()
+	antiInvisibleEnabled = not antiInvisibleEnabled
+	
+	if antiInvisibleEnabled then
+		toggleButton.Text = "ATIVADO"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+		remoteEvent:FireServer("SetEnabled", true)
+	else
+		toggleButton.Text = "DESATIVADO"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+		remoteEvent:FireServer("SetEnabled", false)
+	end
+end)
+
+-- Efeitos hover no botão
+toggleButton.MouseEnter:Connect(function()
+	if antiInvisibleEnabled then
+		game.TweenService:Create(toggleButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+		}):Play()
+	else
+		game.TweenService:Create(toggleButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+		}):Play()
+	end
+end)
+
+toggleButton.MouseLeave:Connect(function()
+	if antiInvisibleEnabled then
+		game.TweenService:Create(toggleButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+		}):Play()
+	else
+		game.TweenService:Create(toggleButton, TweenInfo.new(0.2), {
+			BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+		}):Play()
+	end
+end)
+
+-- Botão de limpar detecções
+local clearButton = Instance.new("TextButton")
+clearButton.Name = "ClearButton"
+clearButton.Size = UDim2.new(0, 25, 0, 25)
+clearButton.Position = UDim2.new(1, -70, 0, 30)
+clearButton.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+clearButton.Text = "🗑️"
+clearButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+clearButton.TextSize = 12
+clearButton.Font = Enum.Font.GothamBold
+clearButton.Parent = mainFrame
+
+local clearCorner = Instance.new("UICorner")
+clearCorner.CornerRadius = UDim.new(0, 6)
+clearCorner.Parent = clearButton
+
+clearButton.MouseButton1Click:Connect(function()
+	detectedPlayers = {}
+	updateCounter()
+end)
+
+-- Escutar detecções do servidor
+remoteEvent.OnClientEvent:Connect(function(playerName, wasInvisible)
+	if wasInvisible then
+		addDetectedPlayer(playerName)
+	end
+end)
+
+-- Atualizar posição durante o drag
+RunService.RenderStepped:Connect(function()
+	if isDragging then
+		local mouse = UserInputService:GetMouseLocation()
+		updateDrag({Position = Vector2.new(mouse.X, mouse.Y)})
+	end
+end)
+
+-- Inicializar contador
+updateCounter()
+
+-- Manter GUI salva
+if game:GetService("RunService"):IsStudio() then
+	gui.Enabled = true
+end
